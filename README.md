@@ -80,4 +80,4 @@ Secrets (Velociraptor CA key, Wazuh credentials, pfSense `config.xml`), raw EVTX
 **Tools & documentation:** [Wazuh](https://documentation.wazuh.com/) · [Microsoft Learn — security auditing, Sysmon, LSA Protection](https://learn.microsoft.com/) · [SwiftOnSecurity sysmon-config](https://github.com/SwiftOnSecurity/sysmon-config) · [Velociraptor](https://docs.velociraptor.app/) · [Snort](https://www.snort.org/) with ET Open and Community rules · [Netgate pfSense](https://docs.netgate.com/pfsense/) · [Hayabusa](https://github.com/Yamato-Security/hayabusa) · [Eric Zimmerman's tools](https://ericzimmerman.github.io/)
 
 ---
-**Author:** Qousai Aljifri — Security+, BTL1
+**Author:** Qousai Aljifri 
