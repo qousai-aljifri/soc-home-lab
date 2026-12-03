@@ -46,3 +46,5 @@ Thumbs.db
 desktop.ini
 .DS_Store
 .vscode/
+# ===== Exceptions (reviewed manually, safe) =====
+!scenarios/04-credentials-in-files-and-lsass-dumping.md
