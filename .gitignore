@@ -48,3 +48,4 @@ desktop.ini
 .vscode/
 # ===== Exceptions (reviewed manually, safe) =====
 !scenarios/04-credentials-in-files-and-lsass-dumping.md
+!screenshots/phase-5.4/05-s4-00-findstr-credential-redacted.png

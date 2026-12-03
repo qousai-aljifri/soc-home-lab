@@ -1,0 +1,113 @@
+<!--
+  SOC Home Lab (soclab.local) - Wazuh custom rules
+  Author: Qousai Aljifri
+  File: /var/ossec/etc/rules/local_rules.xml on SIEM01 (Wazuh 4.14.10)
+
+  Rule ID ranges follow the scenario number: scenario N uses 100N00-100N99.
+  Each change was preceded by a backup (local_rules.xml.bakN).
+
+  Phase 6 review (2026-12-04): the deployed file was compared with the
+  write-ups before publishing. Changes made in this version:
+    - 100500: added the RC4 (0x17) condition and the krbtgt / machine
+      account exclusion that the write-up describes; the deployed version
+      matched every Event 4769.
+    - 100502: removed. Root cause of it never firing: type="prce2" typo,
+      a trailing space in the pattern, and no parent rule.
+    - 100402: removed (Event 4657 is not forwarded by the agent, and the
+      rule had no registry-key filter).
+    - 100001: removed (Wazuh example rule, not part of the lab).
+-->
+
+<!-- Scenario 1: tuning. Velociraptor long polling over TLS on port 8000
+     is parsed as HTTP by Snort http_inspect (false positive).
+     Initial version written by Claude; extended to 120:18:1 and tested by me. -->
+<group name="local,snort,tuning,">
+  <rule id="100100" level="0">
+    <if_sid>20100, 20101</if_sid>
+    <id>^120:18:1$|^120:3:1$</id>
+    <srcip>10.10.10.50</srcip>
+    <description>Tuning: Velociraptor client traffic on 8000 (TLS) flagged by Snort http_inspect - false positive (120:3:1 and 120:18:1, long polling)</description>
+  </rule>
+</group>
+
+<!-- Scenario 2: correlation. A successful remote logon after a brute-force
+     burst from the same source IP means the brute force succeeded. -->
+<group name="local,authentication,correlation,">
+  <rule id="100200" level="12" frequency="2" timeframe="300">
+    <if_sid>92657</if_sid>
+    <if_matched_sid>60204</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Brute force SUCCEEDED: RDP logon for $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress) after brute force</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_success,pci_dss_11.4,</group>
+  </rule>
+</group>
+
+<!-- Scenario 3: PowerShell connecting outside the corporate LAN.
+     Base rule 92101 matches PowerShell over TCP at level 0 (silent). -->
+<group name="local,sysmon,c2_detection,">
+  <rule id="100300" level="12">
+    <if_sid>92101</if_sid>
+    <field name="win.eventdata.destinationIp" negate="yes" type="pcre2">^(10\.10\.10\.|127\.|::1|169\.254\.)</field>
+    <description>PowerShell made an outbound network connection to a host outside the corporate LAN (possible C2 / ingress tool transfer)</description>
+    <mitre>
+      <id>T1105</id>
+      <id>T1071.001</id>
+    </mitre>
+  </rule>
+</group>
+
+<!-- Scenario 4: credential access and defense evasion. -->
+<group name="local,windows,credential_access,">
+  <!-- Known false positive: the Wazuh agent's own SCA check
+       (secedit ... Select-String "MinimumPasswordLength", parent wazuh-agent.exe). -->
+  <rule id="100400" level="12">
+    <if_sid>67027</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(findstr|select-string|sls)\s.{0,100}(password|passwd|pwd|secret|cred)</field>
+    <description>Credential hunting in files: password search via command line (T1552.001)</description>
+    <mitre>
+      <id>T1552.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Matches the command line, so it fires whether the dump succeeds or is
+       blocked by LSA Protection. -->
+  <rule id="100404" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)comsvcs(\.dll)?.{0,40}minidump</field>
+    <description>Possible LSASS credential dumping via comsvcs.dll MiniDump (T1003.001)</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="local,windows,defense_evasion,">
+  <rule id="100401" level="12">
+    <if_sid>62152</if_sid>
+    <field name="win.system.eventID">^5001$</field>
+    <description>Microsoft Defender real-time protection disabled (T1562.001)</description>
+    <mitre>
+      <id>T1562.001</id>
+    </mitre>
+  </rule>
+</group>
+
+<!-- Scenario 5: Kerberoasting. RC4-encrypted service ticket for a user
+     service account (krbtgt and machine accounts ending in $ excluded).
+     Note: in this lab Event 4769 is not ingested by Wazuh (open visibility
+     gap, see the incident report), so this rule is staged coverage. -->
+<group name="local,windows,kerberos,credential_access,">
+  <rule id="100500" level="12">
+    <if_sid>60106, 92651</if_sid>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <field name="win.eventdata.serviceName" negate="yes" type="pcre2">(?i)^krbtgt$|\$$</field>
+    <description>Possible Kerberoasting: RC4 (0x17) service ticket requested for $(win.eventdata.serviceName) from $(win.eventdata.ipAddress) (T1558.003)</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+</group>
