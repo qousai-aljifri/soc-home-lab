@@ -35,13 +35,14 @@ All times are `YYYY-MM-DD HH:MM:SS (+03)`. **Lab setup** rows are configuration 
 | 2026-12-01 00:24:44 | WS01 | Lab setup (repeat) | `reg add ... RunAsPPL /d 0` re-applied before a later dump attempt | 4688 / Sysmon 1 (Hayabusa "Possible LOLBIN") |
 | 2026-12-02 01:10:01 / 01:10:10 | WS01 (itadmin) | S4 (T1003.005) | mimikatz run from `\\tsclient\me_q\mimikatz.exe` (RDP drive redirection from KALI); Defender, back on after reboot, detects `HackTool:Win32/Mimikatz!pz` | Defender 1116 (Hayabusa critical) |
 | 2026-12-02 | WS02 | Lab setup | Velociraptor client + baseline (225 tasks); `svc_sql` added to local Administrators; inbound SMB opened | S5 write-up |
-| 2026-12-02 17:04:42 | KALI → DC01 | S5 Credential Access (T1558.003) | Kerberoasting `svc_sql` as `ahmed`; RC4 service ticket issued | DC01 4769 (0x17) — **not ingested by Wazuh**; Snort `1:2019922` (misclassified GoldenPac) |
+| 2026-12-02 17:04:42 | KALI → DC01 | S5 Credential Access (T1558.003) | Kerberoasting `svc_sql` as `ahmed`; RC4 service ticket issued | DC01 4769 (0x17) — reached Wazuh but classified level 0 by rule 92651 (no alert); Snort `1:2019922` (misclassified GoldenPac) |
 | 2026-12-02 ~23:30 | WS01 → WS02 | S5 Lateral Movement (T1021.002, T1569.002) | PsExec as `SOCLAB\svc_sql`; `PSEXESVC` installed | WS02 7045 + 4624 type 3 (src WS01) → Wazuh 92650 (level 12) |
 | 2026-12-03 02:25:34 | WS02 (SYSTEM) | S5 Persistence attempt | Defender ML flags the `schtasks /create ... T1053_005_onlogon` command as `Trojan:Win32/Commando.C!ml` (Severe) — **detected, not prevented** | Defender 1116 (Hayabusa critical) |
 | 2026-12-03 02:27 | WS02 | S5 Persistence (T1053.005) | Scheduled task `\T1053_005_onlogon` created (SYSTEM, cmd → calc) | 4698 → Wazuh 60228; Velociraptor baseline diff |
 | 2026-12-03 02:34 | WS02 | S5 Persistence (T1547.001) | Run key `Atomic Red Team` → notepad.exe (under `HKU\.DEFAULT`) | Sysmon 13 (RunKey) |
 | 2026-12-03 ~16:00 | WS01, WS02, DC01 | Phase 5.6 collection | Raw EVTX collected before cleanup | Velociraptor FileFinder; `wevtutil epl` |
 | 2026-12-03 ~17:00 | WS01, WS02 | Remediation | Lab setup and attacker artifacts removed (see incident report) | — |
+| 2026-12-04 02:49 | WS01 → DC01 | Phase 6 detection validation | Positive control (`klist get` for the `svc_sql` SPN as `ahmed`) fires the fixed custom rule 100500 (level 12) | Wazuh |
 
 ## New findings from the timeline (not in the scenario write-ups)
 1. **Attacker tools ran from KALI over RDP drive redirection.** mimikatz executed from `\\tsclient\me_q\`, so the binary never landed on WS01's disk; the only host traces are process and Defender telemetry. A search of WS01 at cleanup found no mimikatz or dump files. Recommendation: disable RDP drive redirection by GPO ("Do not allow drive redirection").
